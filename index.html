@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Navigator Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            border-radius: 12px;
+            background: #f8fafc;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        
+        .instruction-step {
+            opacity: 0;
+            transform: translateY(10px);
+            animation: fadeIn 0.4s ease forwards;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Custom scrollbar for instructions */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 md:p-8 flex items-center justify-center">
+
+    <div class="max-w-4xl w-full bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row min-h-[600px] max-h-[800px]">
+        
+        <div class="w-full md:w-1/3 bg-slate-50 p-6 flex flex-col space-y-6 border-b md:border-b-0 md:border-r border-slate-200 overflow-y-auto custom-scrollbar">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Prototype</span>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Campus Navigator</h1>
+                <p class="text-sm text-slate-500 mt-1">Select locations to calculate the optimal route.</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Starting Point</label>
+                    <select id="startSelect" class="w-full border-slate-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 bg-white border outline-none transition-all text-sm font-medium"></select>
+                </div>
+                
+                <div class="flex justify-center -my-3 relative z-10">
+                    <button id="swapBtn" title="Swap Locations" class="bg-white border text-slate-500 border-slate-200 rounded-full p-2 shadow-sm hover:shadow hover:text-blue-600 hover:bg-slate-50 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"></path></svg>
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Destination</label>
+                    <select id="endSelect" class="w-full border-slate-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 bg-white border outline-none transition-all text-sm font-medium"></select>
+                </div>
+
+                <button id="findRouteBtn" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-md transition-all active:scale-[0.98] focus:ring-4 focus:ring-blue-500/30">
+                    Find Route
+                </button>
+            </div>
+
+            <div id="emptyState" class="flex-1 flex flex-col items-center justify-center text-center p-4 opacity-60">
+                <svg class="w-12 h-12 text-slate-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+                <p class="text-sm text-slate-500">Route details and ETA will appear here.</p>
+            </div>
+
+            <div id="instructionsPanel" class="hidden flex-col flex-1 pb-4">
+                <hr class="border-slate-200 mb-4">
+                
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-5 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] font-bold text-blue-500 uppercase tracking-wider">Estimated Time</p>
+                        <p id="etaText" class="text-lg font-bold text-blue-700 mt-0.5">2 mins</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Distance</p>
+                        <p id="distText" class="text-sm font-semibold text-slate-600 mt-0.5">45m</p>
+                    </div>
+                </div>
+
+                <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Step-by-Step Directions
+                </h3>
+                <ul id="instructionsList" class="space-y-4 text-sm text-slate-600 relative before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-slate-200">
+                    </ul>
+            </div>
+        </div>
+        
+        <div class="w-full md:w-2/3 p-4 md:p-6 flex justify-center items-center bg-slate-200/50 relative">
+            <div class="canvas-container bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                <canvas id="mapCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- 1. Map Data & Logic ---
+            const nodes = {
+                N1: {x: 150, y: 50, label: "North Corridor", type: "path"},
+                N2: {x: 150, y: 100, label: "Stairs 1 Junction", type: "path"},
+                N3: {x: 150, y: 150, label: "Washroom Junction", type: "path"},
+                N4: {x: 150, y: 250, label: "C-Block North", type: "path"},
+                N5: {x: 150, y: 350, label: "C-Block South", type: "path"},
+                N6: {x: 150, y: 450, label: "Stairs 2 Junction", type: "path"},
+                N7: {x: 150, y: 550, label: "E-Block Junction", type: "path"},
+                
+                R_B102: {x: 50, y: 30, label: "B102", type: "room", connect: "N1"},
+                R_B101: {x: 50, y: 70, label: "B101", type: "room", connect: "N1"},
+                R_Stairs1: {x: 50, y: 100, label: "Stairs 1", type: "stairs", connect: "N2"},
+                R_BoysWash: {x: 50, y: 150, label: "Boys Washroom", type: "room", connect: "N3"},
+                R_C111: {x: 50, y: 220, label: "C111", type: "room", connect: "N4"},
+                R_C110: {x: 50, y: 250, label: "C110", type: "room", connect: "N4"},
+                R_C109: {x: 50, y: 280, label: "C109", type: "room", connect: "N4"},
+                R_C108: {x: 50, y: 350, label: "C108", type: "room", connect: "N5"},
+                R_HOD: {x: 50, y: 380, label: "HOD Office", type: "room", connect: "N5"},
+                R_Stairs2: {x: 50, y: 450, label: "Stairs 2", type: "stairs", connect: "N6"},
+                R_E101: {x: 50, y: 520, label: "E101", type: "room", connect: "N7"},
+                R_E102: {x: 50, y: 580, label: "E102", type: "room", connect: "N7"},
+                
+                R_B103: {x: 250, y: 30, label: "B103", type: "room", connect: "N1"},
+                R_B104: {x: 250, y: 70, label: "B104", type: "room", connect: "N1"},
+                R_Lift: {x: 250, y: 100, label: "LIFT", type: "lift", connect: "N2"},
+                R_GirlsWash: {x: 250, y: 150, label: "Girls Washroom", type: "room", connect: "N3"},
+                R_C106: {x: 250, y: 220, label: "C106 / C105", type: "room", connect: "N4"},
+                R_C104: {x: 250, y: 280, label: "C104 / C103", type: "room", connect: "N4"},
+                R_C102: {x: 250, y: 350, label: "C102 / C101", type: "room", connect: "N5"},
+                R_StaffWash1: {x: 250, y: 420, label: "Staff Washroom 1", type: "room", connect: "N6"},
+                R_StaffWash2: {x: 250, y: 480, label: "Staff Washroom 2", type: "room", connect: "N6"},
+                R_E104: {x: 250, y: 540, label: "E104", type: "room", connect: "N7"},
+                R_E103: {x: 250, y: 580, label: "E103", type: "room", connect: "N7"}
+            };
+
+            const edges = [
+                ['N1', 'N2'], ['N2', 'N3'], ['N3', 'N4'], ['N4', 'N5'], ['N5', 'N6'], ['N6', 'N7']
+            ];
+
+            const graph = {};
+            Object.keys(nodes).forEach(n => graph[n] = {});
+            
+            Object.keys(nodes).forEach(id => {
+                if (nodes[id].connect) edges.push([id, nodes[id].connect]);
+            });
+
+            edges.forEach(([u, v]) => {
+                const dy = nodes[u].y - nodes[v].y;
+                const dx = nodes[u].x - nodes[v].x;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                graph[u][v] = dist;
+                graph[v][u] = dist; 
+            });
+
+            // Dijkstra's with Distance tracking
+            function dijkstra(start, end) {
+                const distances = {};
+                const previous = {};
+                const unvisited = new Set(Object.keys(nodes));
+
+                for (let node of unvisited) distances[node] = Infinity;
+                distances[start] = 0;
+
+                while (unvisited.size > 0) {
+                    let currNode = null;
+                    let minD = Infinity;
+                    
+                    for (let node of unvisited) {
+                        if (distances[node] < minD) {
+                            minD = distances[node];
+                            currNode = node;
+                        }
+                    }
+
+                    if (currNode === null || currNode === end) break;
+                    unvisited.delete(currNode);
+
+                    for (let neighbor in graph[currNode]) {
+                        const alt = distances[currNode] + graph[currNode][neighbor];
+                        if (alt < distances[neighbor]) {
+                            distances[neighbor] = alt;
+                            previous[neighbor] = currNode;
+                        }
+                    }
+                }
+
+                const path = [];
+                let u = end;
+                if (distances[u] === Infinity && start !== end) return { path: [], distance: 0 };
+                while (u) {
+                    path.unshift(u);
+                    u = previous[u];
+                }
+                return { path: path, distance: distances[end] }; 
+            }
+            
+            function generateInstructions(pathIDs) {
+                if (!pathIDs || pathIDs.length < 2) return ["You are already at your destination."];
+                
+                let rawSteps = [];
+                for (let i = 0; i < pathIDs.length - 1; i++) {
+                    let u = nodes[pathIDs[i]];
+                    let v = nodes[pathIDs[i+1]];
+                    
+                    if (u.type !== 'path' && v.type === 'path') {
+                        rawSteps.push({ type: 'exit', from: u, to: v });
+                    } else if (u.type === 'path' && v.type === 'path') {
+                        let dir = v.y > u.y ? 'South' : 'North';
+                        rawSteps.push({ type: 'corridor', dir: dir, from: u, to: v });
+                    } else if (u.type === 'path' && v.type !== 'path') {
+                        let turn = v.x > u.x ? 'Right' : 'Left';
+                        rawSteps.push({ type: 'enter', turn: turn, from: u, to: v });
+                    }
+                }
+
+                let instructions = [];
+                let i = 0;
+                while (i < rawSteps.length) {
+                    let step = rawSteps[i];
+                    if (step.type === 'exit') {
+                        instructions.push(`Walk out of ${step.from.label} to the central corridor.`);
+                        i++;
+                    } else if (step.type === 'corridor') {
+                        let dir = step.dir;
+                        let j = i;
+                        while (j < rawSteps.length && rawSteps[j].type === 'corridor' && rawSteps[j].dir === dir) j++;
+                        instructions.push(`Head ${dir} straight along the main corridor.`);
+                        i = j;
+                    } else if (step.type === 'enter') {
+                        instructions.push(`Turn ${step.turn} into ${step.to.label}.`);
+                        i++;
+                    }
+                }
+                
+                instructions.push("Arrive at your destination.");
+                return instructions;
+            }
+
+            // --- 2. Canvas Rendering ---
+            const canvas = document.getElementById('mapCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            const logicalWidth = 300;
+            const logicalHeight = 620;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = logicalWidth * dpr;
+            canvas.height = logicalHeight * dpr;
+            canvas.style.width = logicalWidth + 'px';
+            canvas.style.height = logicalHeight + 'px';
+            ctx.scale(dpr, dpr);
+
+            let currentPathPoints = [];
+            let animProgress = 0;
+            let animationId = null;
+            let lastTime = 0;
+            let isAnimating = true;
+
+            function drawMap(timestamp) {
+                ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+                
+                // Base Connections
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#e2e8f0'; 
+                ctx.lineCap = 'round';
+                edges.forEach(([u, v]) => {
+                    ctx.beginPath();
+                    ctx.moveTo(nodes[u].x, nodes[u].y);
+                    ctx.lineTo(nodes[v].x, nodes[v].y);
+                    ctx.stroke();
+                });
+                
+                // Corridor Nodes
+                Object.values(nodes).forEach(node => {
+                    if (node.type === 'path') {
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.beginPath();
+                        ctx.arc(node.x, node.y, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+                
+                // Path Overlay
+                if (currentPathPoints.length > 0) {
+                    drawProgressPath(currentPathPoints, animProgress);
+                }
+                
+                // Room Coordinates
+                Object.values(nodes).forEach(node => {
+                    if (node.type !== 'path') {
+                        const w = 92;
+                        const h = 26;
+                        
+                        ctx.fillStyle = '#ffffff';
+                        ctx.strokeStyle = '#94a3b8'; 
+                        if (node.type === 'stairs') {
+                            ctx.fillStyle = '#fef9c3'; 
+                            ctx.strokeStyle = '#fde047'; 
+                        } else if (node.type === 'lift') {
+                            ctx.fillStyle = '#f3e8ff'; 
+                            ctx.strokeStyle = '#c084fc'; 
+                        }
+                        
+                        let isStart = currentPathPoints.length > 0 && node === currentPathPoints[0];
+                        let isEnd = currentPathPoints.length > 0 && node === currentPathPoints[currentPathPoints.length - 1];
+                        
+                        ctx.lineWidth = 2;
+                        
+                        // Destination Pulse Animation
+                        if (isEnd && animProgress === 1) {
+                            let pulse = Math.abs(Math.sin(timestamp / 400));
+                            ctx.beginPath();
+                            if (ctx.roundRect) ctx.roundRect(node.x - w/2 - 4, node.y - h/2 - 4, w + 8, h + 8, 8);
+                            else ctx.rect(node.x - w/2 - 4, node.y - h/2 - 4, w + 8, h + 8);
+                            ctx.fillStyle = `rgba(16, 185, 129, ${0.1 + pulse * 0.2})`;
+                            ctx.fill();
+                        }
+
+                        if (isStart) {
+                            ctx.strokeStyle = '#3b82f6'; 
+                            ctx.lineWidth = 3;
+                        } else if (isEnd && animProgress === 1) {
+                            ctx.strokeStyle = '#10b981'; 
+                            ctx.lineWidth = 3;
+                        }
+                        
+                        ctx.beginPath();
+                        if (ctx.roundRect) ctx.roundRect(node.x - w/2, node.y - h/2, w, h, 6);
+                        else ctx.rect(node.x - w/2, node.y - h/2, w, h);
+                        ctx.fill();
+                        ctx.stroke();
+                        
+                        ctx.fillStyle = '#334155';
+                        ctx.font = '600 11px Inter, sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        
+                        let label = node.label;
+                        if (label.length > 15) label = label.substring(0, 13) + '..'; 
+                        ctx.fillText(label, node.x, node.y, w - 8);
+                    }
+                });
+            }
+
+            function drawProgressPath(points, progress) {
+                if (points.length < 2) return;
+                
+                const totalSegments = points.length - 1;
+                const currentSegment = Math.floor(progress * totalSegments);
+                const segmentProgress = (progress * totalSegments) - currentSegment;
+
+                ctx.beginPath();
+                ctx.strokeStyle = '#3b82f6'; 
+                ctx.lineWidth = 6;
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+                
+                ctx.moveTo(points[0].x, points[0].y);
+                for (let i = 0; i < currentSegment && i < points.length - 1; i++) {
+                    ctx.lineTo(points[i+1].x, points[i+1].y);
+                }
+                
+                if (currentSegment < totalSegments) {
+                    let p1 = points[currentSegment];
+                    let p2 = points[currentSegment + 1];
+                    let cX = p1.x + (p2.x - p1.x) * segmentProgress;
+                    let cY = p1.y + (p2.y - p1.y) * segmentProgress;
+                    ctx.lineTo(cX, cY);
+                }
+                
+                ctx.shadowColor = 'rgba(59, 130, 246, 0.4)';
+                ctx.shadowBlur = 8;
+                ctx.stroke();
+                ctx.shadowBlur = 0; 
+                
+                if (progress < 1) {
+                    let p1 = currentSegment < totalSegments ? points[currentSegment] : points[points.length-1];
+                    let p2 = currentSegment < totalSegments ? points[currentSegment + 1] : points[points.length-1];
+                    let cX = p1.x + (p2.x - p1.x) * (currentSegment < totalSegments ? segmentProgress : 1);
+                    let cY = p1.y + (p2.y - p1.y) * (currentSegment < totalSegments ? segmentProgress : 1);
+                    
+                    ctx.fillStyle = '#2563eb';
+                    ctx.beginPath();
+                    ctx.arc(cX, cY, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+            }
+
+            // Continuous animation loop for the destination pulse effect
+            function animate(time) {
+                if (!lastTime) lastTime = time;
+                let dt = time - lastTime;
+                lastTime = time;
+                
+                if (animProgress < 1) {
+                    animProgress += dt / 1300; 
+                    if (animProgress > 1) animProgress = 1;
+                }
+                
+                drawMap(time);
+                requestAnimationFrame(animate);
+            }
+
+            // --- 3. UI Wiring ---
+            const startSelect = document.getElementById('startSelect');
+            const endSelect = document.getElementById('endSelect');
+            const findRouteBtn = document.getElementById('findRouteBtn');
+            const swapBtn = document.getElementById('swapBtn');
+            const panel = document.getElementById('instructionsPanel');
+            const emptyState = document.getElementById('emptyState');
+            const list = document.getElementById('instructionsList');
+            const etaText = document.getElementById('etaText');
+            const distText = document.getElementById('distText');
+
+            const selectableKeys = Object.keys(nodes).filter(k => nodes[k].type !== 'path');
+            selectableKeys.sort((a, b) => nodes[a].label.localeCompare(nodes[b].label));
+
+            selectableKeys.forEach(k => {
+                startSelect.appendChild(new Option(nodes[k].label, k));
+                endSelect.appendChild(new Option(nodes[k].label, k));
+            });
+            
+            if (selectableKeys.length > 1) endSelect.value = selectableKeys[Math.floor(selectableKeys.length / 2)]; 
+
+            swapBtn.addEventListener('click', () => {
+                let temp = startSelect.value;
+                startSelect.value = endSelect.value;
+                endSelect.value = temp;
+                triggerPathCalculation();
+            });
+
+            findRouteBtn.addEventListener('click', triggerPathCalculation);
+
+            function triggerPathCalculation() {
+                const startNode = startSelect.value;
+                const endNode = endSelect.value;
+
+                let routeData = dijkstra(startNode, endNode);
+                currentPathPoints = routeData.path.map(id => nodes[id]);
+                
+                animProgress = 0;
+
+                // Simple metric conversion: assuming 1px = ~0.5 meters
+                let realWorldMeters = Math.round(routeData.distance * 0.5);
+                // Walking speed approx 1.2 m/s -> calculate minutes
+                let walkSeconds = Math.round(realWorldMeters / 1.2);
+                let mins = Math.max(1, Math.ceil(walkSeconds / 60));
+
+                if (routeData.distance === 0) {
+                    realWorldMeters = 0;
+                    mins = 0;
+                }
+
+                distText.innerText = `~${realWorldMeters}m`;
+                etaText.innerText = mins === 0 ? 'Arrived' : `${mins} min${mins > 1 ? 's' : ''}`;
+
+                let instructionsText = generateInstructions(routeData.path);
+                renderInstructionsTextboxes(instructionsText);
+            }
+
+            function renderInstructionsTextboxes(instructions) {
+                list.innerHTML = '';
+                
+                if (instructions.length === 0) {
+                    panel.classList.add('hidden');
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                
+                emptyState.classList.add('hidden');
+                panel.classList.remove('hidden');
+                panel.classList.add('flex');
+                
+                instructions.forEach((step, idx) => {
+                    let isLast = idx === instructions.length - 1;
+                    let isFirst = idx === 0;
+                    
+                    let pointColor = isFirst 
+                        ? 'bg-blue-500 ring-4 ring-blue-100' 
+                        : (isLast ? 'bg-green-500 ring-4 ring-green-100' : 'bg-slate-400');
+                    
+                    list.insertAdjacentHTML('beforeend', `
+                        <li class="relative pl-8 instruction-step" style="animation-delay: ${idx * 150}ms">
+                            <span class="absolute left-0 top-1.5 w-6 h-6 flex items-center justify-center bg-white rounded-full">
+                                <span class="w-2.5 h-2.5 rounded-full ${pointColor}"></span>
+                            </span>
+                            <span class="font-medium ${isLast ? 'text-green-700 font-bold' : 'text-slate-700'} leading-snug">${step}</span>
+                        </li>
+                    `);
+                });
+            }
+
+            // Start base animation loop (no path yet, just waiting to render pulse)
+            requestAnimationFrame(animate);
+        });
+    </script>
+</body>
+</html>
